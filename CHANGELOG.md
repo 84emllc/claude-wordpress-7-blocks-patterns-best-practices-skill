@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Generating valid core markup for seeded content": build the tree with `createBlock`, save through the editor, export with WP-CLI, rather than hand-writing core's save markup.
 - A block-attribute layer in the styling cascade, for per-instance values that no theme.json layer should own.
 - Sources for Block Variations and Rich Text formats.
+- "Related skills": pointers to the WordPress skills to load with this one, when they are installed.
 
 ### Changed
 

@@ -222,6 +222,16 @@ Block-theme styling is a defined cascade, most-global to most-specific (Theme Ha
 
 WordPress 7.0 also supports pseudo-class selectors (`:hover`, `:focus`, `:active`) directly in theme.json on blocks and their variations, so interactive states can avoid custom CSS too.
 
+## Related skills
+
+Load these when they are installed:
+
+- `wordpress-native-apis`: the same native-first rule for PHP.
+- `wp-block-development`: building the custom block, once the core-first check shows one is needed.
+- `wp-block-themes`: `theme.json`, templates and template parts.
+- `wp-interactivity-api`: frontend behavior for a custom block.
+- `wp-plugin-development`: the plugin that registers blocks, variations, fields and filters.
+
 ## Sources
 
 - Block Editor Handbook: <https://developer.wordpress.org/block-editor/reference-guides/>
