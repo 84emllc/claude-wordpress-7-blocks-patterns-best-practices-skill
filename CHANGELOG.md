@@ -17,9 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A block-attribute layer in the styling cascade, for per-instance values that no theme.json layer should own.
 - Sources for Block Variations and Rich Text formats.
 - "Related skills": pointers to the WordPress skills to load with this one, when they are installed.
+- "WordPress 7.2: state-aware styling and text shadow presets": where `@mobile` / `@tablet` style states, text shadow presets and the new form-element states sit in the styling cascade, gated on 7.2+, plus a note on which related features are Gutenberg plugin only.
+- Sources for the WordPress 7.2 text shadow and style-state dev notes, and a link to the 7.2 roster of design tools per block.
 
 ### Changed
 
+- The styling cascade no longer treats breakpoints as stylesheet-only on WordPress 7.2+, where theme.json and block attributes can hold responsive values.
+- The theme.json pseudo-class note now says which blocks core accepts block-level pseudo states for.
+- "Targets" widened to WordPress 7.0+, with a revision note that the empirical test was not re-run on 7.2.
 - **The decision model now leads with a core-first row, and is explicitly ordered first-match-wins.** The previous table routed "hero image, card, FAQ, CTA" to a custom block with no core-first check, which is how a theme ends up reimplementing blocks core already ships.
 - TL;DR rewritten and expanded from four items to seven, leading with the core-first check.
 - "Rules for future agents" expanded from six to nine, leading with reading `wp-includes/blocks/`.
