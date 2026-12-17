@@ -8,7 +8,8 @@ description: Use when deciding whether a WordPress block-theme section should be
 **Status:** authoritative reference. Read before deciding whether a section should be a core block, a block variation, a custom block, a pattern, a synced pattern, or a template part.
 **Established:** 2026-05-28, from official WordPress sources plus an empirical test on a WordPress 7.0 install.
 **Revised:** 2026-08-07, after a block theme was audited and ten of its twelve custom blocks were found to duplicate core blocks or to edit through Inspector fields. The core-first check, the variation-registration mechanics, the canvas-not-Inspector rule and the block-attribute layer of the styling cascade all come from that audit.
-**Targets:** PHP 8.4+, WordPress 7.0, theme.json v3.
+**Revised:** 2026-12-16, for WordPress 7.2: the styling cascade now covers text shadow presets and responsive (`@mobile` / `@tablet`) style states. Checked against the 7.2 core source; the empirical test below was not re-run on 7.2.
+**Targets:** PHP 8.4+, WordPress 7.0+ (7.2-only features are marked), theme.json v3.
 
 ## TL;DR
 
@@ -176,7 +177,7 @@ Two reasons this matters beyond tidiness.
 
 **Core sometimes defends its own hooks with `!important`.** `core/columns` ships `.wp-block-columns{align-items:normal!important}` precisely so that the per-column `is-vertically-aligned-*` classes its `verticalAlignment` attribute emits can win via `align-self`. A theme that sets `align-items: center` on the columns block gets silently ignored, and the instinct to answer with a louder `!important` is the wrong lesson. The attribute is the mechanism.
 
-**Attributes stay in the operator's sidebar.** A value expressed as an attribute is visible and changeable; the same value in a stylesheet is not. Where the design has one answer for every instance, theme.json is right. Where it is per-instance, the attribute is right. CSS is for what neither can express: breakpoints, pseudo-elements, and selectors that reach inside a block's markup.
+**Attributes stay in the operator's sidebar.** A value expressed as an attribute is visible and changeable; the same value in a stylesheet is not. Where the design has one answer for every instance, theme.json is right. Where it is per-instance, the attribute is right. CSS is for what neither can express: breakpoints, pseudo-elements, and selectors that reach inside a block's markup. On WordPress 7.2+, breakpoints move out of that list: see "WordPress 7.2: state-aware styling and text shadow presets" below.
 
 **Equal columns carry no `width` at all.** Omitting the attribute is core's own default for an even split, which is more robust than writing `50%` and much more robust than fractional percentages derived from a design's pixel geometry, which have to be recomputed by hand whenever a column's contents change.
 
@@ -213,14 +214,25 @@ Block-theme styling is a defined cascade, most-global to most-specific (Theme Ha
 2. **theme.json `styles.elements.<element>`** (e.g. `button` -> `.wp-element-button`) -- the site-wide default for that element type.
 3. **theme.json `styles.blocks.<block>`** -- default for a block type.
 4. **Block style variations** (`.is-style-{name}`, registered via `register_block_style()` or a `/styles` partial) -- named, selectable variants. The Theme Handbook RECOMMENDS these over custom CSS "because they appear in the Appearance > Editor > Styles interface, and your theme users can make their own changes."
-5. **Custom CSS class / stylesheet** -- only for what theme.json / variations cannot express: breakpoints, pseudo-elements, and selectors reaching inside a block's markup.
+5. **Custom CSS class / stylesheet** -- only for what theme.json / variations cannot express: breakpoints (before 7.2), pseudo-elements, and selectors reaching inside a block's markup.
 6. **Inline `style=` literal values** -- avoid where a design-token layer above could express the same value. A preset-referencing inline value (e.g. `padding:var(--wp--preset--spacing--lg)`) is fine; a literal value (e.g. `border-radius:20px`) usually belongs at a layer above instead.
 
 **A per-instance value sits outside this cascade entirely: it is a block attribute.** The cascade above answers "which layer owns this value for a class of blocks". When the value differs per instance and core exposes a control for it, none of these layers is the answer; the block's own attribute is, because it is the only option the operator can see and change. Column widths, vertical alignment, block gap, minimum height and tone are attributes, not stylesheet entries. Note that a block style variation can then style the framing while the attribute carries the instance value, and the two do not conflict.
 
-**Decision rule:** does the value differ per instance, and does core expose a control for it? -> **block attribute**. Is it the default for EVERY instance of an element/block? -> global layer (theme.json elements/blocks, set once). Is it a VARIANT (only some instances) that no attribute expresses? -> a block style variation (preferred, editor-visible/user-editable). Does it need a breakpoint or a pseudo-element? -> a stylesheet, attached to a registered block style so it stays reapplicable. Is it already the global default? -> don't restate it.
+**Decision rule:** does the value differ per instance, and does core expose a control for it? -> **block attribute**. Is it the default for EVERY instance of an element/block? -> global layer (theme.json elements/blocks, set once). Is it a VARIANT (only some instances) that no attribute expresses? -> a block style variation (preferred, editor-visible/user-editable). Does it need a breakpoint (before 7.2) or a pseudo-element theme.json does not accept? -> a stylesheet, attached to a registered block style so it stays reapplicable. Is it already the global default? -> don't restate it.
 
-WordPress 7.0 also supports pseudo-class selectors (`:hover`, `:focus`, `:active`) directly in theme.json on blocks and their variations, so interactive states can avoid custom CSS too.
+WordPress 7.0 also supports pseudo-class selectors (`:hover`, `:focus`, `:active`) directly in theme.json on blocks and their variations, so interactive states can avoid custom CSS too. In core, block-level pseudo states are accepted for `core/button` and `core/navigation-link`; check `VALID_BLOCK_PSEUDO_SELECTORS` in `wp-includes/class-wp-theme-json.php` for the version you target.
+
+### WordPress 7.2: state-aware styling and text shadow presets
+
+Gate these on 7.2+. Each fits an existing layer of the cascade rather than adding a new one.
+
+- **Responsive values are theme.json or attribute values, not a stylesheet.** `@mobile` and `@tablet` objects inside `styles.blocks.<block>`, its `elements`, or a block style variation compile to media queries from `settings.viewport` (defaults 480px and 782px). A per-instance responsive value is stored in the block's `style['@mobile']` / `style['@tablet']` attribute, which editor controls read and write through the 7.2 style-state API (`getStyleForState` / `setStyleForState`), so it follows the block-attribute rule above. Core has parsed these since 7.1; 7.2 adds that public editor API and `wp_get_viewport_media_queries()` for PHP that must match the same breakpoints.
+- **Text shadow is a preset.** Define shadows once in `settings.typography.textShadowPresets` (`{ name, slug, textShadow }`, output as `--wp--preset--text-shadow--{slug}`). Apply them per instance through the block's `textShadow` attribute (`core/paragraph` and `core/heading` support it in core), or as a default in `styles.blocks.<block>.typography.textShadow` with `var:preset|text-shadow|{slug}`. A class or inline `text-shadow` is the same mistake as a literal colour.
+- **Form states move into theme.json.** `styles.elements.textInput` accepts `:focus`, `:focus-visible`, `:user-valid`, `:user-invalid`, `:required` and `::placeholder`; `styles.elements.select` accepts `:hover`, `:focus`, `:focus-visible` and `:active`; `styles.elements.label` is a new element.
+- **Not in 7.2 core.** Grid placement, separate row and column gap in block styles, and container query units are Gutenberg plugin features expected in 7.3. Do not route a 7.2 theme's styling through them.
+
+Per-block availability of each design tool in 7.2: [Roster of design tools per block](https://make.wordpress.org/core/2026/12/07/roster-of-design-tools-per-block-wordpress-7-2/).
 
 ## Related skills
 
@@ -247,3 +259,5 @@ Load these when they are installed:
 - Block Variations (Block Editor Handbook): <https://developer.wordpress.org/block-editor/reference-guides/block-api/block-variations/>
 - Rich Text formats, `registerFormatType` (Block Editor Handbook): <https://developer.wordpress.org/block-editor/reference-guides/richtext/>
 - Global Settings & Styles / theme.json (Block Editor Handbook): <https://developer.wordpress.org/block-editor/how-to-guides/themes/global-settings-and-styles/>
+- New block support in WordPress 7.2: text shadow (Make/Core): <https://make.wordpress.org/core/2026/11/11/new-block-support-in-wordpress-7-2-text-shadow/>
+- API for style-state-aware block styling controls (Make/Core): <https://make.wordpress.org/core/2026/11/18/api-for-style-state-aware-block-styling-controls/>
